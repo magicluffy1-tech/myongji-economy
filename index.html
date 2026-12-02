@@ -335,7 +335,7 @@ function newsPages() {
 }
 function screenNews(k) {
   const P = newsPages(), page = P[k % P.length] || [];
-  return topbar('종목 뉴스') + `<div class="nw"><div class="nh"><b>📰 오늘의 종목 뉴스</b><span>${md(D.news.date)} 아침 · 기사 제목을 AI가 쉽게 정리했어요 · 투자 판단은 스스로!</span><span style="margin-left:auto">${(k % P.length) + 1} / ${P.length}</span></div>
+  return topbar('종목 뉴스') + `<div class="nw"><div class="nh"><b>📰 오늘의 종목 뉴스</b><span>${md(D.news.date)} 아침 · 기사 내용을 AI가 쉽게 요약했어요 · 출처는 각 언론사</span><span style="margin-left:auto">${(k % P.length) + 1} / ${P.length}</span></div>
   <div class="list">${page.map(n => { const s = D.stocks.find(x => x.name === n.name) || {};
     return `<div class="nc"><div class="l"><b>${esc(n.name)}</b><i>${esc(n.sector)} · ${esc(s.mk || n.market)}</i><span class="p ${cls(s.dayChg)}">${won(s.price)} <span style="font-size:20px">${arr(s.dayChg)}${won(Math.abs(s.dayChg || 0))}</span></span></div>
       <div class="r"><h4>${esc(n.headline)}</h4>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}<small>${esc(n.source)}${n.time ? ' · ' + esc(n.time) : ''}</small></div></div>`; }).join('')}</div></div>` + tape();
