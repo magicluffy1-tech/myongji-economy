@@ -106,6 +106,19 @@ body{color:var(--ink);font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Go
 .bd .nm i em{font-style:normal;font-weight:700}
 .bd svg{width:110px;height:44px}
 .bd .gap{border-top:2px solid #33465c}
+/* 종목 뉴스 */
+.nw{padding:14px 34px;height:948px;display:flex;flex-direction:column;gap:12px}
+.nw .nh{display:flex;align-items:baseline;gap:14px}
+.nw .nh b{font-size:30px}.nw .nh span{font-size:18px;color:var(--sub)}
+.nw .list{flex:1;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:12px;min-height:0}
+.nc{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:300px 1fr;overflow:hidden;min-height:0}
+.nc .l{background:var(--panel2);padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.nc .l b{font-size:28px}.nc .l i{font-style:normal;font-size:16px;color:var(--sub)}
+.nc .l .p{font-size:26px;font-weight:800}
+.nc .r{padding:14px 22px;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0}
+.nc .r h4{font-size:29px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc .r p{font-size:22px;line-height:1.45;color:#cfd8e2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nc .r small{font-size:16px;color:var(--sub)}
 /* 진행 막대 · 알림 */
 .prog{position:absolute;left:0;bottom:56px;height:4px;background:var(--up);width:0}
 .wait{display:flex;align-items:center;justify-content:center;height:1080px;font-size:36px;color:var(--sub)}
@@ -118,7 +131,7 @@ body{color:var(--ink);font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Go
 <script>
 /* =========================================================
    📈 명지증권 복도 TV (증권사 시세 화면처럼)
-   화면 순서: 시장 종합 20초 ↔ 전체 시세 30초 (한 바퀴 50초) · 12:45~13:15에는 전체 시세만 띄워 둬요
+   화면 순서: 시장 종합 20초 → 전체 시세 30초 → 종목 뉴스 15초(바퀴마다 다음 장) · 12:45~13:15에는 전체 시세만 띄워 둬요
    숫자는 1번 데이터 서버(config.js 의 DATA_URL)에서 받아요. 학생 이름·개인 기록은 받지 않아요.
    ========================================================= */
 const $ = id => document.getElementById(id);
@@ -245,7 +258,7 @@ function priceCap() {
 function clockTxt() { const d = new Date(); return `${d.getMonth()+1}월 ${d.getDate()}일(${WD[d.getDay()]}) ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
 
 /* ---------- 공통 조각 ---------- */
-const TABS = ['시장 종합', '전체 시세'];
+const TABS = ['시장 종합', '전체 시세', '종목 뉴스'];
 function topbar(tab) {
   return `<div class="top"><div class="logo"><b>명지</b>증권</div><div class="tabs">${TABS.map(t => `<span class="${t === tab ? 'on' : ''}">${t}</span>`).join('')}</div>
     <div class="tip" id="tip">${esc(TIPS[tipIdx])}</div><div class="clock" id="clock">${clockTxt()}</div>${pill()}</div>`;
@@ -312,6 +325,22 @@ function screenBoard() {
   return topbar('전체 시세') + `<div class="bd">${col('국내')}${col('해외')}</div>` + tape();
 }
 
+/* ---------- ③ 종목 뉴스: 데이터 서버가 아침에 모은 기사 제목을 AI가 쉽게 정리 (업종 순서, 한 화면 5종목) ---------- */
+function newsPages() {
+  const N = D.news && D.news.items || [];
+  const L = N.filter(n => D.stocks.some(s => s.name === n.name))
+    .sort((a, b) => SO.indexOf(a.sector) - SO.indexOf(b.sector) || (a.market === '국내' ? -1 : 1));
+  const P = []; for (let i = 0; i < L.length; i += 5) P.push(L.slice(i, i + 5));
+  return P;
+}
+function screenNews(k) {
+  const P = newsPages(), page = P[k % P.length] || [];
+  return topbar('종목 뉴스') + `<div class="nw"><div class="nh"><b>📰 오늘의 종목 뉴스</b><span>${md(D.news.date)} 아침 · 기사 제목을 AI가 쉽게 정리했어요 · 투자 판단은 스스로!</span><span style="margin-left:auto">${(k % P.length) + 1} / ${P.length}</span></div>
+  <div class="list">${page.map(n => { const s = D.stocks.find(x => x.name === n.name) || {};
+    return `<div class="nc"><div class="l"><b>${esc(n.name)}</b><i>${esc(n.sector)} · ${esc(s.mk || n.market)}</i><span class="p ${cls(s.dayChg)}">${won(s.price)} <span style="font-size:20px">${arr(s.dayChg)}${won(Math.abs(s.dayChg || 0))}</span></span></div>
+      <div class="r"><h4>${esc(n.headline)}</h4>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}<small>${esc(n.source)}${n.time ? ' · ' + esc(n.time) : ''}</small></div></div>`; }).join('')}</div></div>` + tape();
+}
+
 /* ---------- 화면 돌리기 ---------- */
 /** 평소: 시장 종합 20초 ↔ 전체 시세 30초 (한 바퀴 50초)
  *  거래 15분 전 ~ 거래 마감(12:45~13:15): 전체 시세만 띄워 둬요 */
@@ -320,9 +349,12 @@ function holdBoard() {
   const m = mkt(), n = nowMin();
   return !!m.openDay && n >= minutesOf(m.open) - 15 && n < minutesOf(m.close);
 }
+let newsK = 0;                                       // 한 바퀴마다 뉴스 한 장씩 (4장이면 4바퀴에 전부)
 function plan() {
   if (holdBoard()) return [{ f: () => screenBoard(), ms: 30e3 }];
-  return [{ f: () => screenMarket(), ms: 20e3 }, { f: () => screenBoard(), ms: 30e3 }];
+  const p = [{ f: () => screenMarket(), ms: 20e3 }, { f: () => screenBoard(), ms: 30e3 }];
+  if (newsPages().length) { const k = newsK++; p.push({ f: () => screenNews(k), ms: 15e3 }); }
+  return p;
 }
 function paint() { if (slides[si]) { $('app').innerHTML = slides[si].f(); prog(slides[si].ms, true); } }
 function prog(ms, keep) {
