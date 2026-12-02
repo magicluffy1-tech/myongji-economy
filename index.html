@@ -86,6 +86,26 @@ body{color:var(--ink);font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Go
 .peer b{display:block;font-size:20px}.peer span{font-size:22px;font-weight:800}
 .intro{margin-top:18px;font-size:20px;color:#b9c6d4;line-height:1.6}
 .bigp .cap{font-size:20px;color:var(--sub);font-weight:500}
+/* 전체 시세판 */
+.bd{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 34px;height:948px}
+.bd .col{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.bd .ch{display:flex;align-items:baseline;gap:12px;padding:12px 20px;background:#0f161e;border-bottom:1px solid var(--line)}
+.bd .ch b{font-size:26px}.bd .ch span{font-size:17px;color:var(--sub)}
+.bd .hd,.bd .rw{display:grid;grid-template-columns:1.9fr 1fr .85fr .95fr .7fr 110px;align-items:center;column-gap:12px;padding:0 20px}
+.bd .hd{font-size:16px;color:var(--sub);height:38px;border-bottom:1px solid var(--line)}
+.bd .hd span,.bd .rw .n{text-align:right}
+.bd .rows{flex:1;display:grid;grid-template-rows:repeat(10,minmax(0,1fr))}
+.bd .rw{border-bottom:1px solid var(--line);min-height:0;overflow:hidden}
+.bd .nm{min-width:0;white-space:nowrap;overflow:hidden}
+.bd .rw:nth-child(even){background:rgba(255,255,255,.02)}
+.bd .nm b{font-size:26px;letter-spacing:-.5px;font-weight:700;white-space:nowrap}.bd .nm i{display:block;font-style:normal;font-size:15px;color:var(--sub)}
+.bd .px{font-size:36px;font-weight:800;text-align:right}
+.bd .dc{font-size:24px;font-weight:700;text-align:right}
+.bd .sc{font-size:24px;font-weight:700;text-align:right}
+.bd .vl{font-size:24px;text-align:right;color:#cfd8e2}.bd .vl small{display:block;font-size:13px;color:var(--sub)}
+.bd .nm i em{font-style:normal;font-weight:700}
+.bd svg{width:110px;height:44px}
+.bd .gap{border-top:2px solid #33465c}
 /* 진행 막대 · 알림 */
 .prog{position:absolute;left:0;bottom:56px;height:4px;background:var(--up);width:0}
 .wait{display:flex;align-items:center;justify-content:center;height:1080px;font-size:36px;color:var(--sub)}
@@ -98,7 +118,7 @@ body{color:var(--ink);font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Go
 <script>
 /* =========================================================
    📈 명지증권 복도 TV (증권사 시세 화면처럼)
-   화면 순서: 시장 종합 20초 → 국내 종목 15초 → 해외 종목 15초 → 종목 상세(오늘 많이 움직인 3종목) 10초씩
+   화면 순서: 시장 종합 20초 ↔ 전체 시세 30초 (한 바퀴 50초) · 12:45~13:15에는 전체 시세만 띄워 둬요
    숫자는 1번 데이터 서버(config.js 의 DATA_URL)에서 받아요. 학생 이름·개인 기록은 받지 않아요.
    ========================================================= */
 const $ = id => document.getElementById(id);
@@ -225,7 +245,7 @@ function priceCap() {
 function clockTxt() { const d = new Date(); return `${d.getMonth()+1}월 ${d.getDate()}일(${WD[d.getDay()]}) ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
 
 /* ---------- 공통 조각 ---------- */
-const TABS = ['시장 종합', '국내 종목', '해외 종목', '종목 상세'];
+const TABS = ['시장 종합', '전체 시세'];
 function topbar(tab) {
   return `<div class="top"><div class="logo"><b>명지</b>증권</div><div class="tabs">${TABS.map(t => `<span class="${t === tab ? 'on' : ''}">${t}</span>`).join('')}</div>
     <div class="tip" id="tip">${esc(TIPS[tipIdx])}</div><div class="clock" id="clock">${clockTxt()}</div>${pill()}</div>`;
@@ -248,6 +268,13 @@ const isNew = s => s.isNew || s.base !== (D.base || 5000);
 const sectors = () => SO.filter(x => D.stocks.some(s => s.sector === x)).concat([...new Set(D.stocks.map(s => s.sector))].filter(x => SO.indexOf(x) < 0));
 
 /* ---------- ① 시장 종합 ---------- */
+/** 오늘 거래가 있으면 '거래량 상위', 없으면 '학생 보유 많은 종목' */
+function volCard(S) {
+  const tr = S.filter(s => s.volume > 0).sort((a, b) => b.volume - a.volume).slice(0, 5);
+  if (tr.length) return `<div class="card rank"><h3>거래량 상위 <small>오늘 창구에서 사고판 주식 수</small></h3><table>${tr.map((s, i) => `<tr><td class="n">${i + 1}</td><td>${esc(s.name)} <span class="s">${esc(s.sector)}</span></td><td class="r">${won(s.volume)}주</td><td class="r ${cls(s.dayP)}">${pct(s.dayP)}</td></tr>`).join('')}</table></div>`;
+  const hold = [...S].sort((a, b) => b.holders - a.holders || b.shares - a.shares).slice(0, 5);
+  return `<div class="card rank"><h3>학생 보유 많은 종목 <small>보유 학생 수</small></h3><table>${hold.map((s, i) => `<tr><td class="n">${i + 1}</td><td>${esc(s.name)} <span class="s">${esc(s.sector)}</span></td><td class="r">${s.holders}명</td><td class="r ${cls(s.chg)}">${pct(s.chg)}</td></tr>`).join('')}</table></div>`;
+}
 function screenMarket() {
   const S = D.stocks, ix = (t, o) => `<div class="ib"><div><h5>${t}</h5><div class="v ${cls(o.v - 1000)}">${o.v.toFixed(2)}</div><div class="c ${cls(o.d)}">${arr(o.d)} ${Math.abs(o.d).toFixed(2)} (${pct(o.p)})</div></div>${spark(o.pts)}</div>`;
   const nK = S.filter(s => s.mk === '국내').length, nU = S.length - nK, tt = D.todayTrades || { students: 0, buy: 0, sell: 0 };
@@ -263,61 +290,39 @@ function screenMarket() {
     <div class="ib"><div><h5>이번 주 통장 금리</h5><div class="v" style="color:var(--gold)">${(D.rate * 100).toFixed(1)}%</div><div class="c sub">7일 기준 · 다음 월요일 이자</div></div><div class="ic">🏦</div></div>
     <div class="ib"><div><h5>오늘 증권 거래</h5><div class="v">${tt.students}명</div><div class="c sub">매수 ${tt.buy}건 · 매도 ${tt.sell}건</div></div><div class="ic">🙋</div></div></div>
   <div class="main"><div class="card"><h3>업종 지도 <small>출발가 대비 등락 · 빨강 상승 / 파랑 하락 · ${esc(priceCap())}</small></h3><div class="heat">${heat}</div></div>
-  <div class="right"><div class="card rank"><h3>상승률 상위 <small>어제 대비</small></h3><table>${up.map(row).join('')}</table></div>
-  <div class="card rank"><h3>하락률 상위 <small>어제 대비</small></h3><table>${dn.map(row).join('')}</table></div>
-  <div class="card rank"><h3>학생 보유 많은 종목 <small>보유 학생 수</small></h3><table>${hold.map((s, i) => `<tr><td class="n">${i + 1}</td><td>${esc(s.name)} <span class="s">${esc(s.sector)}</span></td><td class="r">${s.holders}명</td><td class="r ${cls(s.chg)}">${pct(s.chg)}</td></tr>`).join('')}</table></div></div></div>` + tape();
+  <div class="right"><div class="card rank"><h3>상승률 상위 <small>전일 대비</small></h3><table>${up.map(row).join('')}</table></div>
+  <div class="card rank"><h3>하락률 상위 <small>전일 대비</small></h3><table>${dn.map(row).join('')}</table></div>
+  ${volCard(S)}</div></div></div>` + tape();
 }
 
-/* ---------- ②③ 국내·해외 종목 시세표 ---------- */
-function screenList(mk) {
-  const L = D.stocks.filter(s => s.mk === mk).sort((a, b) => SO.indexOf(a.sector) - SO.indexOf(b.sector));
-  return topbar(mk + ' 종목') + `<div class="wl"><table><tr><th>종목명 <span style="font-size:15px">· ${esc(priceCap())}</span></th><th>현재가</th><th>어제 대비</th><th>등락률</th><th>출발가 대비</th><th style="text-align:center">흐름</th><th>실제 주가</th><th>보유 학생</th></tr>
-  ${L.map(s => `<tr><td><span class="nm">${esc(s.name)}</span>${isNew(s) ? '<span class="new">NEW</span>' : ''}<span class="sc">${esc(s.sector)}</span></td>
-    <td class="px ${cls(s.dayChg)}">${won(s.price)}</td><td class="${cls(s.dayChg)}">${arr(s.dayChg)} ${won(Math.abs(s.dayChg))}</td><td class="${cls(s.dayP)}">${pct(s.dayP)}</td>
-    <td class="${cls(s.chg)}">${pct(s.chg)} <span class="badge">출발 ${won(s.base)}</span></td><td style="text-align:center">${spark(s.pts, 150, 40)}</td>
-    <td class="sub" style="font-size:22px">${fmtReal(s)}</td><td>${s.holders}명</td></tr>`).join('')}</table></div>` + tape();
-}
-
-/* ---------- ④ 종목 상세 ---------- */
-function chart(s) {
-  const ser = (s.series && s.series.length > 1) ? s.series : [{ date: '', price: s.base, base: true }, { date: D.priceDate, price: s.price }];
-  const W = 1040, H = 560, vals = ser.map(x => x.price).concat([s.base]);
-  let mn = Math.min(...vals), mx = Math.max(...vals); const pad = Math.max((mx - mn) * .15, s.base * .03); mn -= pad; mx += pad;
-  const X = i => 50 + i * (W - 150) / Math.max(1, ser.length - 1), Y = v => H - 40 - (v - mn) / (mx - mn) * (H - 80);
-  const c = s.chg > 0 ? '#f04452' : s.chg < 0 ? '#3b8cff' : '#9aa6b2';
-  const path = ser.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(x.price).toFixed(1)}`).join('');
-  const step = s.unit || 100, gs = []; const g0 = Math.ceil(mn / (step * 5)) * step * 5;
-  for (let v = g0; v <= mx; v += Math.max(step * 5, Math.round((mx - mn) / 4 / (step * 5)) * step * 5)) gs.push(v);
-  const every = Math.ceil(ser.length / 12);
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
-  ${gs.map(v => `<line x1="50" x2="${W - 100}" y1="${Y(v)}" y2="${Y(v)}" stroke="#243040"/><text x="${W - 92}" y="${Y(v) + 6}" fill="#8b98a8" font-size="18">${won(v)}</text>`).join('')}
-  <line x1="50" x2="${W - 100}" y1="${Y(s.base)}" y2="${Y(s.base)}" stroke="#f5b942" stroke-dasharray="6 6"/><text x="56" y="${Y(s.base) - 8}" fill="#f5b942" font-size="17">출발가 ${won(s.base)}</text>
-  <path d="${path} L${X(ser.length - 1)},${H - 40} L${X(0)},${H - 40}Z" fill="url(#g)"/><path d="${path}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>
-  ${ser.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.price)}" r="6" fill="${c}"/>${(i % every === 0 || i === ser.length - 1) ? `<text x="${X(i)}" y="${H - 10}" fill="#8b98a8" font-size="17" text-anchor="middle">${x.base ? '출발' : mdS(x.date)}</text>` : ''}`).join('')}</svg>`;
-}
-function screenDetail(name) {
-  const s = D.stocks.find(x => x.name === name) || D.stocks[0];
-  const real = (s.series || []).filter(x => !x.base).map(x => x.price).concat([s.base]);
-  const hi = Math.max(...real), lo = Math.min(...real);
-  const peers = D.stocks.filter(x => x.sector === s.sector && x.name !== s.name);
-  return topbar('종목 상세') + `<div class="det"><div class="card"><div class="dh"><h1>${esc(s.name)}</h1><span class="tag">${s.mk}</span><span class="tag">${esc(s.sector)}</span>${isNew(s) ? '<span class="new" style="font-size:16px">NEW</span>' : ''}</div>
-  <div class="bigp"><b class="${cls(s.dayChg)}">${won(s.price)}</b><span class="${cls(s.dayChg)}">${arr(s.dayChg)} ${won(Math.abs(s.dayChg))} (${pct(s.dayP)})</span><span class="cap">어제 대비 · ${esc(priceCap())}</span></div>${chart(s)}</div>
-  <div class="card"><h3>시세 정보</h3><div class="kv">
-    <div><span>출발가</span><b>${won(s.base)}</b></div><div><span>출발가 대비</span><b class="${cls(s.chg)}">${pct(s.chg)}</b></div>
-    <div><span>어제 거래가</span><b>${won(s.prevPrice)}</b></div><div><span>오늘 가격</span><b class="${cls(s.dayChg)}">${won(s.price)}</b></div>
-    <div><span>기간 최고</span><b class="up">${won(hi)}</b></div><div><span>기간 최저</span><b class="down">${won(lo)}</b></div>
-    <div><span>실제 주가</span><b>${fmtReal(s)}</b></div><div><span>실제 등락</span><b class="${cls(s.realChg)}">${pct(s.realChg)}</b></div>
-    <div><span>보유 학생</span><b>${s.holders}명</b></div><div><span>가격 단위</span><b>${won(s.unit || 100)}원</b></div></div>
-  ${peers.length ? `<h3 style="margin-top:22px">같은 업종 <small>${esc(s.sector)}</small></h3><div class="peer">${peers.map(x => `<div><b>${esc(x.name)} <span style="font-size:14px;color:var(--sub)">${x.mk}</span></b><span class="${cls(x.dayChg)}">${won(x.price)} ${arr(x.dayChg)}${won(Math.abs(x.dayChg))}</span></div>`).join('')}</div>` : ''}
-  <p class="intro">${esc(s.intro)}</p></div></div>` + tape();
+/* ---------- ② 전체 시세판: 증권사 '관심종목' 화면처럼, 20종목을 한 화면에 (자리 고정) ---------- */
+function screenBoard() {
+  const col = mk => {
+    const L = D.stocks.filter(s => s.mk === mk).sort((a, b) => SO.indexOf(a.sector) - SO.indexOf(b.sector));
+    return `<div class="col"><div class="ch"><b>${mk} 종목</b><span>${L.length}종목 · 업종 순서 · ${esc(priceCap())}</span></div>
+      <div class="hd"><div>종목명</div><span>현재가</span><span>전일 대비</span><span>등락률</span><span>거래량</span><span style="text-align:center">흐름</span></div>
+      <div class="rows">${L.map((s, i) => `<div class="rw${i && L[i - 1].sector !== s.sector ? ' gap' : ''}">
+        <div class="nm"><b>${esc(s.name)}</b>${isNew(s) ? '<span class="new">NEW</span>' : ''}<i>${esc(s.sector)} · 출발가 대비 <em class="${cls(s.chg)}">${(s.chg > 0 ? '+' : '') + (s.chg * 100).toFixed(1)}%</em></i></div>
+        <div class="px ${cls(s.dayChg)}">${won(s.price)}</div>
+        <div class="dc ${cls(s.dayChg)}">${arr(s.dayChg)} ${won(Math.abs(s.dayChg))}</div>
+        <div class="sc ${cls(s.dayP)}">${pct(s.dayP)}</div>
+        <div class="vl">${s.volume ? won(s.volume) + '주' : '-'}${s.volTrades ? `<small>${s.volTrades}건</small>` : ''}</div>
+        <div style="text-align:center">${spark(s.pts, 110, 44)}</div></div>`).join('')}</div></div>`;
+  };
+  return topbar('전체 시세') + `<div class="bd">${col('국내')}${col('해외')}</div>` + tape();
 }
 
 /* ---------- 화면 돌리기 ---------- */
+/** 평소: 시장 종합 20초 ↔ 전체 시세 30초 (한 바퀴 50초)
+ *  거래 15분 전 ~ 거래 마감(12:45~13:15): 전체 시세만 띄워 둬요 */
+function holdBoard() {
+  if (!D) return false;
+  const m = mkt(), n = nowMin();
+  return !!m.openDay && n >= minutesOf(m.open) - 15 && n < minutesOf(m.close);
+}
 function plan() {
-  const movers = [...D.stocks].filter(s => s.ready).sort((a, b) => Math.abs(b.dayP) - Math.abs(a.dayP) || Math.abs(b.chg) - Math.abs(a.chg)).slice(0, 3);
-  const p = [{ f: () => screenMarket(), ms: 20e3 }, { f: () => screenList('국내'), ms: 15e3 }, { f: () => screenList('해외'), ms: 15e3 }];
-  movers.forEach(s => p.push({ f: () => screenDetail(s.name), ms: 10e3 }));
-  return p;
+  if (holdBoard()) return [{ f: () => screenBoard(), ms: 30e3 }];
+  return [{ f: () => screenMarket(), ms: 20e3 }, { f: () => screenBoard(), ms: 30e3 }];
 }
 function paint() { if (slides[si]) { $('app').innerHTML = slides[si].f(); prog(slides[si].ms, true); } }
 function prog(ms, keep) {
@@ -329,7 +334,8 @@ function prog(ms, keep) {
 let slideEnd = 0;
 function next() {
   clearTimeout(slideTimer);
-  if (si < 0 || si >= slides.length - 1) { slides = plan(); si = 0; } else si++;
+  const hold = holdBoard(), wasHold = slides.length === 1;
+  if (si < 0 || si >= slides.length - 1 || hold !== wasHold) { slides = plan(); si = 0; } else si++;
   $('app').innerHTML = slides[si].f();
   slideEnd = Date.now() + slides[si].ms;
   prog(slides[si].ms);
